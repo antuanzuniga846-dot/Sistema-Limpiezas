@@ -132,9 +132,16 @@
             }
           }
 
-          const { error: errNC } = await client
+          let { error: errNC } = await client
             .from("limpiezas")
             .upsert(registrosNC, { onConflict: "factura" });
+
+          // Si falla por clave foránea (user_id no está en auth.users), reintentar con user_id: null
+          if (errNC && (errNC.code === "23503" || String(errNC.message || "").includes("foreign key"))) {
+            const registrosSinUid = registrosNC.map(r => ({ ...r, user_id: null }));
+            const retryNC = await client.from("limpiezas").upsert(registrosSinUid, { onConflict: "factura" });
+            errNC = retryNC.error;
+          }
 
           if (errNC) {
             console.error("Error al guardar NC en 'limpiezas':", errNC);
@@ -157,9 +164,16 @@
             }
           }
 
-          const { error: errND } = await client
+          let { error: errND } = await client
             .from("reversiones")
             .upsert(registrosND, { onConflict: "factura" });
+
+          // Si falla por clave foránea (reversiones_user_id_fkey), reintentar con user_id: null
+          if (errND && (errND.code === "23503" || String(errND.message || "").includes("foreign key"))) {
+            const registrosSinUid = registrosND.map(r => ({ ...r, user_id: null }));
+            const retryND = await client.from("reversiones").upsert(registrosSinUid, { onConflict: "factura" });
+            errND = retryND.error;
+          }
 
           if (errND) {
             console.error("Error al guardar ND en 'reversiones':", errND);
@@ -193,11 +207,13 @@
       const facturasVistas = new Set();
       const resultados = [];
 
-      // 1. Buscar en tabla 'limpiezas'
+      // Buscar ÚNICAMENTE en tabla 'limpiezas' (NC 200).
+      // 'reversiones' (ND 200 / ND 300) es solo para llevar el registro y no se consulta aquí.
       try {
         const { data: dataNC, error: errNC } = await supabaseClient
           .from("limpiezas")
           .select("raiz,billingid,monto,factura,cedula,tipo_limpieza")
+          .ilike("tipo_limpieza", "%NC%")
           .or(consultas.join(","));
 
         if (!errNC && Array.isArray(dataNC)) {
@@ -209,26 +225,7 @@
           });
         }
       } catch (eNC) {
-        console.warn("Aviso buscando en limpiezas:", eNC);
-      }
-
-      // 2. Buscar en tabla 'reversiones'
-      try {
-        const { data: dataND, error: errND } = await supabaseClient
-          .from("reversiones")
-          .select("raiz,billingid,monto,factura,cedula,tipo_limpieza")
-          .or(consultas.join(","));
-
-        if (!errND && Array.isArray(dataND)) {
-          dataND.forEach(r => {
-            if (!facturasVistas.has(r.factura)) {
-              facturasVistas.add(r.factura);
-              resultados.push(r);
-            }
-          });
-        }
-      } catch (eND) {
-        // Ignorar suavemente si la tabla aún no existe
+        console.warn("Aviso buscando en limpiezas (NC 200):", eNC);
       }
 
       return resultados;
@@ -306,15 +303,12 @@
         const inputCedula = document.getElementById("cedulaFiltro");
 
         const fechaVal = inputFecha ? inputFecha.value.trim() : "";
-        const tipoVal = selectTipo ? selectTipo.value.trim().toUpperCase() : "";
+        const tipoVal = (selectTipo && selectTipo.value) ? selectTipo.value.trim().toUpperCase() : "NC200";
         const cedulaVal = inputCedula ? inputCedula.value.trim() : "";
 
-        // Determinar qué tablas consultar según el filtro de tipo:
-        // - "NC200" -> solo 'limpiezas'
-        // - "ND200", "ND300" o "REVERSIONES" -> solo 'reversiones'
-        // - "" (Todos) -> consultar ambas tablas
-        const consultarLimpiezas = !tipoVal || tipoVal.includes("NC");
-        const consultarReversiones = !tipoVal || tipoVal.includes("ND") || tipoVal === "REVERSIONES";
+        // Historiales separados: solo consultar la tabla correspondiente al tipo seleccionado
+        const consultarLimpiezas = tipoVal === "NC200";
+        const consultarReversiones = tipoVal === "ND200" || tipoVal === "ND300";
 
         function aplicarFiltros(query, tabla) {
           if (fechaVal) {

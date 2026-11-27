@@ -20,7 +20,7 @@ window.limpiarFiltros = () => {
   }
 
   if (selectTipo) {
-    selectTipo.value = "";
+    selectTipo.value = "NC200";
   }
 
   if (inputCedula) {

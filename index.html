@@ -512,12 +512,10 @@
               <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
                 <input id="fechaFiltro" style="max-width:180px;" placeholder="📅 Seleccionar fecha" />
 
-                <select id="tipoFiltro" onchange="cargarHistorial(true)" style="max-width:180px;">
-                  <option value="">Todos los tipos</option>
-                  <option value="NC200">NC 200 (Limpiezas)</option>
-                  <option value="ND200">ND 200 (Reversiones)</option>
-                  <option value="ND300">ND 300 (Reversiones)</option>
-                  <option value="REVERSIONES">Todas las Reversiones</option>
+                <select id="tipoFiltro" onchange="cargarHistorial(true)" style="max-width:190px;">
+                  <option value="NC200" selected>🧾 NC 200 (Limpiezas)</option>
+                  <option value="ND200">📄 ND 200 (Reversiones)</option>
+                  <option value="ND300">📄 ND 300 (Reversiones)</option>
                 </select>
 
                 <input id="cedulaFiltro" style="max-width:180px;" placeholder="🔍 Filtrar por cédula(s)..." />
