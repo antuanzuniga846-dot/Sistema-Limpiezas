@@ -7,14 +7,46 @@ const STORAGE_KEY_USERS = "usuariosLimpiezas_v1";
 const TABLA_USUARIOS = "usuarios_limpiezas";
 
 const USUARIOS_INICIALES = [
-  { id: "87b58779-fee0-45ed-8e32-f7357c27b020", usuario: "aa2000284", nombre: "Adriel Arias Torres",          password: "Juegos+11", rol: "solicitante", activo: true },
-  { id: "84ef032e-2352-4c11-a3bf-0b2dd8faeaca", usuario: "er204206",  nombre: "Fabricio Rivera Duarte",       password: "Juegos+11", rol: "solicitante", activo: true },
-  { id: "11111111-1111-4111-8111-111111111111", usuario: "jj2001400", nombre: "Usuario JJ2001400",            password: "Juegos+11", rol: "solicitante", activo: true },
-  { id: "8d7d8fd3-0d90-4c5b-9085-9e0c0ee61472", usuario: "sr2000287", nombre: "Sebastian Rodriguez Rodriguez",password: "Juegos+11", rol: "solicitante", activo: true },
-  { id: "ac35918f-b023-4a1a-a0e3-6195ce1fe872", usuario: "eh15359",   nombre: "Enoc Herrera Badilla",         password: "Juegos+11", rol: "solicitante", activo: true },
-  { id: "b520b6da-58b0-4e72-bf16-45f4fb63f4f1", usuario: "mc2000283", nombre: "María José Chavarría Abarca",  password: "Juegos+11", rol: "solicitante", activo: true },
-  { id: "e8268d05-5fa8-4f44-a7fb-0c924668ab6f", usuario: "cm088320",  nombre: "Cristofer Mora",               password: "Juegos+11", rol: "editor",      activo: true }
+  { id: "87b58779-fee0-45ed-8e32-f7357c27b020", usuario: "aa2000284", nombre: "Adriel Arias Torres",           iniciales: "AA", password: "Juegos+11", rol: "solicitante", activo: true },
+  { id: "84ef032e-2352-4c11-a3bf-0b2dd8faeaca", usuario: "er204206",  nombre: "Fabricio Rivera Duarte",        iniciales: "FR", password: "Juegos+11", rol: "solicitante", activo: true },
+  { id: "11111111-1111-4111-8111-111111111111", usuario: "jj2001400", nombre: "Usuario JJ2001400",             iniciales: "JJ", password: "Juegos+11", rol: "solicitante", activo: true },
+  { id: "8d7d8fd3-0d90-4c5b-9085-9e0c0ee61472", usuario: "sr2000287", nombre: "Sebastian Rodriguez Rodriguez", iniciales: "SR", password: "Juegos+11", rol: "solicitante", activo: true },
+  { id: "ac35918f-b023-4a1a-a0e3-6195ce1fe872", usuario: "eh15359",   nombre: "Enoc Herrera Badilla",          iniciales: "EH", password: "Juegos+11", rol: "solicitante", activo: true },
+  { id: "b520b6da-58b0-4e72-bf16-45f4fb63f4f1", usuario: "mc2000283", nombre: "María José Chavarría Abarca",   iniciales: "MC", password: "Juegos+11", rol: "solicitante", activo: true },
+  { id: "e8268d05-5fa8-4f44-a7fb-0c924668ab6f", usuario: "cm088320",  nombre: "Cristofer Mora",                iniciales: "AM", password: "Juegos+11", rol: "editor",      activo: true }
 ];
+
+function generarInicialesDesdeNombre(nombre, usuario) {
+  const txt = String(nombre || usuario || "").trim();
+  if (!txt) return "NA";
+  const palabras = txt.split(/\s+/).filter(Boolean);
+  if (palabras.length >= 2) {
+    return (palabras[0][0] + palabras[1][0]).toUpperCase();
+  }
+  return txt.slice(0, 2).toUpperCase();
+}
+
+function sincronizarSesionGlobal(u) {
+  window.usuarioLogueado = u || null;
+  if (u && u.usuario) {
+    window.currentUserTag = u.usuario;
+    const ini = (u.iniciales && String(u.iniciales).trim())
+      ? String(u.iniciales).trim().toUpperCase()
+      : generarInicialesDesdeNombre(u.nombre, u.usuario);
+    window.currentUserInitials = ini;
+    try {
+      localStorage.setItem("userTag", u.usuario);
+      localStorage.setItem("userInitials", ini);
+    } catch(e) {}
+  } else {
+    window.currentUserTag = "";
+    window.currentUserInitials = "";
+    try {
+      localStorage.removeItem("userTag");
+      localStorage.removeItem("userInitials");
+    } catch(e) {}
+  }
+}
 
 function normalizarStr(txt) {
   return String(txt || "")
@@ -64,11 +96,7 @@ try {
 } catch (e) {
   usuarioLogueado = null;
 }
-window.usuarioLogueado = usuarioLogueado;
-if (usuarioLogueado && usuarioLogueado.usuario) {
-  window.currentUserTag = usuarioLogueado.usuario;
-  try { localStorage.setItem("userTag", usuarioLogueado.usuario); } catch(e) {}
-}
+sincronizarSesionGlobal(usuarioLogueado);
 
 async function cargarUsuariosDesdeSupabase() {
   const client = window.supabaseClient || window.supabase;
@@ -76,14 +104,21 @@ async function cargarUsuariosDesdeSupabase() {
   try {
     const { data, error } = await client.from(TABLA_USUARIOS).select("*").order("usuario", { ascending: true });
     if (!error && Array.isArray(data) && data.length > 0) {
-      listaUsuarios = data.map(u => ({
-        id: u.id,
-        usuario: (u.usuario || "").trim().toLowerCase(),
-        nombre: u.nombre || u.usuario,
-        password: u.password || "Juegos+11",
-        rol: u.rol || "solicitante",
-        activo: u.activo !== false
-      }));
+      listaUsuarios = data.map(u => {
+        const localFallback = USUARIOS_INICIALES.find(x => x.usuario === (u.usuario || "").trim().toLowerCase());
+        const iniciales = (u.iniciales && String(u.iniciales).trim())
+          ? String(u.iniciales).trim().toUpperCase()
+          : (localFallback?.iniciales || generarInicialesDesdeNombre(u.nombre, u.usuario));
+        return {
+          id: u.id,
+          usuario: (u.usuario || "").trim().toLowerCase(),
+          nombre: u.nombre || u.usuario,
+          iniciales: iniciales,
+          password: u.password || "Juegos+11",
+          rol: u.rol || "solicitante",
+          activo: u.activo !== false
+        };
+      });
       guardarAuthLocalSeguro(STORAGE_KEY_USERS, listaUsuarios);
 
       // Refrescar sesión activa si existe
@@ -91,7 +126,7 @@ async function cargarUsuariosDesdeSupabase() {
         const match = listaUsuarios.find(u => u.usuario === usuarioLogueado.usuario);
         if (match) {
           usuarioLogueado = match;
-          window.usuarioLogueado = usuarioLogueado;
+          sincronizarSesionGlobal(usuarioLogueado);
           guardarAuthLocalSeguro(STORAGE_KEY_AUTH, usuarioLogueado);
           actualizarUIUsuario();
         }
@@ -156,7 +191,6 @@ async function ejecutarLogin() {
   let userInput = (document.getElementById("txtLoginUser")?.value || "").trim().toLowerCase();
   const passInput = (document.getElementById("txtLoginPass")?.value || "").trim();
 
-  // Quitar @sistema.local si alguien lo escribe por costumbre
   if (userInput.includes("@")) {
     userInput = userInput.split("@")[0];
   }
@@ -186,10 +220,14 @@ async function ejecutarLogin() {
           return uMatch && pMatch;
         });
         if (u) {
+          const fallback = USUARIOS_INICIALES.find(x => x.usuario === (u.usuario || "").trim().toLowerCase());
           usuarioValido = {
             id: u.id,
             usuario: (u.usuario || "").trim().toLowerCase(),
             nombre: u.nombre || u.usuario,
+            iniciales: (u.iniciales && String(u.iniciales).trim())
+              ? String(u.iniciales).trim().toUpperCase()
+              : (fallback?.iniciales || generarInicialesDesdeNombre(u.nombre, u.usuario)),
             rol: u.rol || "solicitante",
             activo: true
           };
@@ -200,7 +238,6 @@ async function ejecutarLogin() {
     }
   }
 
-  // Respaldo en lista local (los 7 usuarios)
   if (!usuarioValido) {
     const localUser = listaUsuarios.find(u => {
       if (!u.activo) return false;
@@ -219,9 +256,7 @@ async function ejecutarLogin() {
   }
 
   usuarioLogueado = usuarioValido;
-  window.usuarioLogueado = usuarioLogueado;
-  window.currentUserTag = usuarioLogueado.usuario;
-  try { localStorage.setItem("userTag", usuarioLogueado.usuario); } catch(e) {}
+  sincronizarSesionGlobal(usuarioLogueado);
 
   const chkRecordar = document.getElementById("chkRecordarSesion");
   const recordar = chkRecordar ? chkRecordar.checked : true;
@@ -244,7 +279,7 @@ async function ejecutarLogin() {
     if (modal) modal.style.display = "none";
     if (fb) fb.style.display = "none";
     actualizarUIUsuario();
-    notificar("success", "Sesión Iniciada", `Bienvenido(a), <strong>${usuarioLogueado.nombre}</strong> (${usuarioLogueado.usuario}).`);
+    notificar("success", "Sesión Iniciada", `Bienvenido(a), <strong>${usuarioLogueado.nombre}</strong> (${usuarioLogueado.iniciales}).`);
     if (typeof window.cargarHistorial === "function") {
       window.cargarHistorial(true);
     }
@@ -269,9 +304,12 @@ async function ejecutarRegistro() {
     return;
   }
 
+  const iniciales = generarInicialesDesdeNombre(nombre, user);
+
   const nuevoUsuario = {
     usuario: user,
     nombre: nombre,
+    iniciales: iniciales,
     password: pass,
     rol: "solicitante",
     activo: true
@@ -280,13 +318,14 @@ async function ejecutarRegistro() {
   const client = window.supabaseClient || window.supabase;
   if (client) {
     try {
-      const { data, error } = await client.from(TABLA_USUARIOS).insert({
-        usuario: user,
-        nombre: nombre,
-        password: pass,
-        rol: "solicitante",
-        activo: true
-      }).select().maybeSingle();
+      const payload = { usuario: user, nombre: nombre, iniciales: iniciales, password: pass, rol: "solicitante", activo: true };
+      let { data, error } = await client.from(TABLA_USUARIOS).insert(payload).select().maybeSingle();
+      if (error && String(error.message || "").includes("iniciales")) {
+        delete payload.iniciales;
+        const retry = await client.from(TABLA_USUARIOS).insert(payload).select().maybeSingle();
+        data = retry.data;
+        error = retry.error;
+      }
 
       if (error) {
         notificar("error", "Error Supabase", error.message);
@@ -304,15 +343,13 @@ async function ejecutarRegistro() {
   guardarAuthLocalSeguro(STORAGE_KEY_USERS, listaUsuarios);
 
   usuarioLogueado = nuevoUsuario;
-  window.usuarioLogueado = usuarioLogueado;
-  window.currentUserTag = usuarioLogueado.usuario;
-  try { localStorage.setItem("userTag", usuarioLogueado.usuario); } catch(e) {}
+  sincronizarSesionGlobal(usuarioLogueado);
   guardarAuthLocalSeguro(STORAGE_KEY_AUTH, usuarioLogueado);
 
   const modal = document.getElementById("modalLogin");
   if (modal) modal.style.display = "none";
   actualizarUIUsuario();
-  notificar("success", "Cuenta Creada", `¡Bienvenido(a), <strong>${nombre}</strong>!`);
+  notificar("success", "Cuenta Creada", `¡Bienvenido(a), <strong>${nombre}</strong> (${iniciales})!`);
   if (typeof window.cargarHistorial === "function") {
     window.cargarHistorial(true);
   }
@@ -320,9 +357,7 @@ async function ejecutarRegistro() {
 
 function cerrarSesionUsuario() {
   usuarioLogueado = null;
-  window.usuarioLogueado = null;
-  window.currentUserTag = "";
-  try { localStorage.removeItem("userTag"); } catch(e) {}
+  sincronizarSesionGlobal(null);
   guardarAuthLocalSeguro(STORAGE_KEY_AUTH, null);
   try { sessionStorage.removeItem(STORAGE_KEY_AUTH); } catch (e) {}
 
@@ -382,11 +417,13 @@ function editarUsuarioDesdeAdmin(usuario) {
   if (!u) return;
   const inpUser = document.getElementById("txtAdminNuevoUser");
   const inpNombre = document.getElementById("txtAdminNuevoNombre");
+  const inpIni = document.getElementById("txtAdminNuevoIniciales");
   const inpPass = document.getElementById("txtAdminNuevoPass");
   const selRol = document.getElementById("selAdminNuevoRol");
 
   if (inpUser) inpUser.value = u.usuario;
   if (inpNombre) inpNombre.value = u.nombre;
+  if (inpIni) inpIni.value = u.iniciales || generarInicialesDesdeNombre(u.nombre, u.usuario);
   if (inpPass) inpPass.value = u.password || "";
   if (selRol) selRol.value = u.rol || "solicitante";
 
@@ -399,11 +436,13 @@ function renderizarListaUsuariosAdminUI() {
   container.innerHTML = "";
 
   listaUsuarios.forEach((u, idx) => {
+    const ini = u.iniciales || generarInicialesDesdeNombre(u.nombre, u.usuario);
     const item = document.createElement("div");
     item.style = "display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 0.85rem; gap: 8px;";
     item.innerHTML = `
       <div style="flex:1; min-width:0;">
         <strong>${u.nombre}</strong> <span style="color:#aaa;">(${u.usuario})</span>
+        <span style="margin-left:6px; padding:1px 6px; border-radius:4px; background:rgba(0,216,245,0.15); color:#00d8f5; font-size:0.72rem; font-weight:700;">${ini}</span>
         <div>
           <span class="role-badge ${u.rol==='editor'||u.rol==='admin'?'role-editor':'role-reader'}" style="font-size:0.68rem;">${u.rol}</span>
           · Clave: <code style="color:#81c784;">${u.password}</code>
@@ -423,6 +462,7 @@ async function guardarUsuarioDesdeAdmin() {
   let user = (document.getElementById("txtAdminNuevoUser")?.value || "").trim().toLowerCase();
   if (user.includes("@")) user = user.split("@")[0];
   const nombre = (document.getElementById("txtAdminNuevoNombre")?.value || "").trim();
+  let iniciales = (document.getElementById("txtAdminNuevoIniciales")?.value || "").trim().toUpperCase();
   const pass = (document.getElementById("txtAdminNuevoPass")?.value || "").trim();
   const rol = document.getElementById("selAdminNuevoRol")?.value || "solicitante";
 
@@ -431,25 +471,37 @@ async function guardarUsuarioDesdeAdmin() {
     return;
   }
 
+  if (!iniciales) {
+    iniciales = generarInicialesDesdeNombre(nombre, user);
+  }
+
   const idx = listaUsuarios.findIndex(u => u.usuario === user);
   if (idx !== -1) {
     listaUsuarios[idx].nombre = nombre;
+    listaUsuarios[idx].iniciales = iniciales;
     listaUsuarios[idx].password = pass;
     listaUsuarios[idx].rol = rol;
   } else {
-    listaUsuarios.push({ usuario: user, nombre: nombre, password: pass, rol: rol, activo: true });
+    listaUsuarios.push({ usuario: user, nombre: nombre, iniciales: iniciales, password: pass, rol: rol, activo: true });
+  }
+
+  if (usuarioLogueado && usuarioLogueado.usuario === user) {
+    usuarioLogueado.nombre = nombre;
+    usuarioLogueado.iniciales = iniciales;
+    usuarioLogueado.rol = rol;
+    sincronizarSesionGlobal(usuarioLogueado);
+    guardarAuthLocalSeguro(STORAGE_KEY_AUTH, usuarioLogueado);
   }
 
   const client = window.supabaseClient || window.supabase;
   if (client) {
     try {
-      await client.from(TABLA_USUARIOS).upsert({
-        usuario: user,
-        nombre: nombre,
-        password: pass,
-        rol: rol,
-        activo: true
-      }, { onConflict: "usuario" });
+      const payload = { usuario: user, nombre: nombre, iniciales: iniciales, password: pass, rol: rol, activo: true };
+      const { error } = await client.from(TABLA_USUARIOS).upsert(payload, { onConflict: "usuario" });
+      if (error && String(error.message || "").includes("iniciales")) {
+        delete payload.iniciales;
+        await client.from(TABLA_USUARIOS).upsert(payload, { onConflict: "usuario" });
+      }
     } catch (e) {
       console.warn("Error guardando en Supabase:", e);
     }
@@ -461,9 +513,10 @@ async function guardarUsuarioDesdeAdmin() {
 
   if (document.getElementById("txtAdminNuevoUser")) document.getElementById("txtAdminNuevoUser").value = "";
   if (document.getElementById("txtAdminNuevoNombre")) document.getElementById("txtAdminNuevoNombre").value = "";
+  if (document.getElementById("txtAdminNuevoIniciales")) document.getElementById("txtAdminNuevoIniciales").value = "";
   if (document.getElementById("txtAdminNuevoPass")) document.getElementById("txtAdminNuevoPass").value = "";
 
-  notificar("success", "Usuario Guardado", `Se actualizaron las credenciales de: <strong>${nombre}</strong> (${user}).`);
+  notificar("success", "Usuario Guardado", `Se actualizaron las credenciales de: <strong>${nombre}</strong> (${user} · ${iniciales}).`);
 }
 
 async function cambiarRolUsuario(usuario, nuevoRol) {

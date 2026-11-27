@@ -1,3 +1,15 @@
+function getInicialesActuales(){
+  if (window.currentUserInitials && String(window.currentUserInitials).trim()) {
+    return String(window.currentUserInitials).trim();
+  }
+  if (typeof usuarioLogueado !== "undefined" && usuarioLogueado && usuarioLogueado.iniciales) {
+    return String(usuarioLogueado.iniciales).trim();
+  }
+  const ls = localStorage.getItem("userInitials");
+  if (ls && ls.trim()) return ls.trim();
+  return "NA";
+}
+
 window.mostrarPlantilla = function(tipo){
 
   const plantillas = {
@@ -32,7 +44,7 @@ Compañeros su apoyo dando prioridad y autorización a la orden en CRM.
 <textarea style="width:100%;height:300px;">
 Compañeros no podemos cancelar orden debido a que directriz de claro no podemos cancelar ordenes si tienen orden pendiente a instalación en ETA.
 
-${window.currentUserInitials} // C300 // Se cancela orden por solicitud del Agente Autorizado.
+${getInicialesActuales()} // C300 // Se cancela orden por solicitud del Agente Autorizado.
 
 Se procede con la cancelación, por favor validar, cualquier consulta adicional quedamos a su disposición.
 
