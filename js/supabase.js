@@ -306,8 +306,10 @@
         const tipoVal = (selectTipo && selectTipo.value) ? selectTipo.value.trim().toUpperCase() : "NC200";
         const cedulaVal = inputCedula ? inputCedula.value.trim() : "";
 
-        // Historiales separados: solo consultar la tabla correspondiente al tipo seleccionado
-        const consultarLimpiezas = tipoVal === "NC200";
+        // Historiales separados por tipo:
+        // - NC200 solo consulta 'limpiezas'
+        // - ND200 y ND300 consultan 'reversiones' y también registros históricos en 'limpiezas'
+        const consultarLimpiezas = true;
         const consultarReversiones = tipoVal === "ND200" || tipoVal === "ND300";
 
         function aplicarFiltros(query, tabla) {
@@ -326,11 +328,11 @@
             }
           }
 
-          if (tipoVal === "NC200" && tabla === "limpiezas") {
+          if (tipoVal === "NC200") {
             query = query.ilike("tipo_limpieza", "%NC%");
-          } else if (tipoVal === "ND200" && tabla === "reversiones") {
+          } else if (tipoVal === "ND200") {
             query = query.ilike("tipo_limpieza", "%ND200%");
-          } else if (tipoVal === "ND300" && tabla === "reversiones") {
+          } else if (tipoVal === "ND300") {
             query = query.ilike("tipo_limpieza", "%ND300%");
           }
 
@@ -412,6 +414,10 @@
         }
 
         if (datos.length === 0) {
+          if (page === 0) {
+            const labelTipo = tipoVal === "NC200" ? "NC 200" : tipoVal === "ND200" ? "ND 200" : tipoVal === "ND300" ? "ND 300" : tipoVal;
+            tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:24px; color:var(--muted);">No hay registros de <strong>${labelTipo}</strong> con los filtros actuales.</td></tr>`;
+          }
           noMoreData = true;
           loading = false;
           return;
