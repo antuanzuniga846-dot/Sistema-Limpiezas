@@ -360,14 +360,15 @@ async function generarPlantilla(mode) {
     showToast("info", "Generado", `Usuario: ${userTag} | Total: ${count}`);
   }
 
-  // Guardar en base de datos si es NC (NC200) o si es ND300 (única ND permitida).
-  // Las reversiones regulares (ND200) NO se guardan.
-  const debeGuardarse = (tipoLimpieza === "NC200") || (tipoLimpieza === "ND300");
+  // Guardar en base de datos:
+  // - NC 200 se guarda en la tabla 'limpiezas'
+  // - ND 200 y ND 300 se guardan en la tabla 'reversiones'
+  const debeGuardarse = (tipoLimpieza === "NC200") || (tipoLimpieza === "ND200") || (tipoLimpieza === "ND300");
   if (window.guardarLimpiezaBatch && debeGuardarse) {
     setTimeout(async () => {
       await window.guardarLimpiezaBatch(registrosGuardar);
       if (typeof cargarHistorial === "function") {
-        cargarHistorial();
+        cargarHistorial(true);
       }
     }, 50);
   }

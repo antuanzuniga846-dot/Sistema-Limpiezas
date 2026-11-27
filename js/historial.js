@@ -238,11 +238,11 @@ window.confirmarBorrarLimpiezas = () => {
 };
 
 // Borrar un registro individual desde el botón de la fila
-window.confirmarBorrarUna = (id, factura) => {
+window.confirmarBorrarUna = (id, factura, tablaOrigen = "limpiezas") => {
   const mensaje = `¿Estás seguro de que deseas eliminar la limpieza con factura <code>${factura || "N/A"}</code>? Se borrará permanentemente de la base de datos.`;
   window.mostrarAlertaConfirmacion(mensaje, async () => {
     if (typeof window.ejecutarBorradoLimpiezas === "function") {
-      await window.ejecutarBorradoLimpiezas([{ id, factura }]);
+      await window.ejecutarBorradoLimpiezas([{ id, factura, _tablaOrigen: tablaOrigen }]);
     } else {
       alert("Error: La función de borrado aún no está lista. Recarga la página.");
     }

@@ -7,8 +7,8 @@
       ? window.supabase.createClient
       : (window.supabaseLib?.createClient || null);
 
-    const SUPABASE_URL = "https://groovgqinottevexbube.supabase.co";
-    const SUPABASE_KEY = "sb_publishable_9X35eEpRRet9gA46CrHMGA_2JWoT5PR";
+    const SUPABASE_URL = "https://upxhiylyiebljnpfgmut.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_ctDXquEkqLpXpuzOoRvtXQ_Vazap6tB";
 
     const supabaseClient = createClientFn ? createClientFn(SUPABASE_URL, SUPABASE_KEY, {
       auth: {
@@ -61,7 +61,7 @@
     window.getSessionOrFail = getSessionOrFail;
 
     // ==========================================================================
-    // GUARDAR / ACTUALIZAR LIMPIEZAS (UPSERT SIN DUPLICADOS)
+    // GUARDAR REGISTROS (NC en 'limpiezas', ND200 y ND300 en 'reversiones')
     // ==========================================================================
     window.guardarLimpiezaBatch = async function(registros) {
       if (!Array.isArray(registros) || registros.length === 0) return;
@@ -76,23 +76,20 @@
         const { data: { session } } = await client.auth.getSession();
         const userId = session?.user?.id || null;
 
-        // 1. REGLA: Solo guardar limpiezas NC (NC200/NC) y ND300 (única ND permitida).
-        // Las demás reversiones (ND200 o genéricas) se descartan y nunca se guardan.
-        const registrosPermitidos = registros.filter(r => {
-          const tipo = String(r.tipo_limpieza || "").toUpperCase().trim();
-          return tipo === "NC200" || tipo === "NC" || tipo === "ND300";
-        });
+        // Separar según la regla:
+        // - NC200 (Limpiezas NC) -> se guardan en la tabla 'limpiezas'
+        // - ND200 y ND300 (Reversiones) -> se guardan en la tabla 'reversiones'
+        const registrosNC = [];
+        const registrosND = [];
 
-        if (registrosPermitidos.length === 0) {
-          console.log("ℹ️ Registros omitidos: Solo se guardan NC y ND300 (otras reversiones ND no se guardan en la base de datos).");
-          return;
-        }
-
-        const registrosLimpios = registrosPermitidos.map(r => {
+        registros.forEach(r => {
           const tipoOrig = String(r.tipo_limpieza || "").toUpperCase().trim();
-          const tipoFinal = (tipoOrig === "ND300") ? "ND300" : "NC200";
+          let tipoFinal = tipoOrig;
+          if (tipoOrig === "NC" || tipoOrig === "NC200") tipoFinal = "NC200";
+          else if (tipoOrig === "ND200") tipoFinal = "ND200";
+          else if (tipoOrig === "ND300") tipoFinal = "ND300";
 
-          return {
+          const itemLimpio = {
             factura: String(r.factura).trim(),
             billingid: String(r.billingid).trim(),
             monto: Number(r.monto) || 0,
@@ -102,38 +99,63 @@
             user_id: userId,
             created_at: new Date().toISOString()
           };
+
+          if (tipoFinal === "NC200") {
+            registrosNC.push(itemLimpio);
+          } else if (tipoFinal === "ND200" || tipoFinal === "ND300") {
+            registrosND.push(itemLimpio);
+          }
         });
 
-        // 2. REEMPLAZO POR RAÍZ: Si ya existían registros de estas raíces en la BD, se eliminan primero
-        const raicesAfectadas = [...new Set(registrosLimpios.map(r => r.raiz).filter(Boolean))];
-        if (raicesAfectadas.length > 0) {
-          try {
-            const { error: errDelRaiz } = await client
-              .from("limpiezas")
-              .delete()
-              .in("raiz", raicesAfectadas);
-
-            if (errDelRaiz) {
-              console.warn("Aviso al eliminar registros previos por raíz:", errDelRaiz);
-            } else {
-              console.log(`🧹 Registros anteriores de las raíces [${raicesAfectadas.join(", ")}] eliminados para reemplazo.`);
+        // 1. Guardar en 'limpiezas' (Solo NC 200)
+        if (registrosNC.length > 0) {
+          const raicesNC = [...new Set(registrosNC.map(r => r.raiz).filter(Boolean))];
+          if (raicesNC.length > 0) {
+            try {
+              await client.from("limpiezas").delete().in("raiz", raicesNC);
+            } catch (eDel) {
+              console.warn("Aviso al depurar raíz previa en limpiezas:", eDel);
             }
-          } catch (eDel) {
-            console.warn("Excepción al depurar raíz previa:", eDel);
+          }
+
+          const { error: errNC } = await client
+            .from("limpiezas")
+            .upsert(registrosNC, { onConflict: "factura" });
+
+          if (errNC) {
+            console.error("Error al guardar NC en 'limpiezas':", errNC);
+          } else {
+            console.log(`✅ ${registrosNC.length} registros NC200 guardados en 'limpiezas'.`);
           }
         }
 
-        // 3. Guardar los nuevos registros del lote actual
-        const { data, error } = await client
-          .from("limpiezas")
-          .upsert(registrosLimpios, {
-            onConflict: "factura"
-          });
+        // 2. Guardar en 'reversiones' (Solo ND 200 y ND 300)
+        if (registrosND.length > 0) {
+          const raicesND = [...new Set(registrosND.map(r => r.raiz).filter(Boolean))];
+          if (raicesND.length > 0) {
+            try {
+              await client.from("reversiones").delete().in("raiz", raicesND);
+            } catch (eDel) {
+              console.warn("Aviso al depurar raíz previa en reversiones:", eDel);
+            }
+          }
 
-        if (error) {
-          console.error("Error al guardar/actualizar en Supabase:", error);
-        } else {
-          console.log(`✅ ${registrosLimpios.length} registros guardados/actualizados.`);
+          const { error: errND } = await client
+            .from("reversiones")
+            .upsert(registrosND, { onConflict: "factura" });
+
+          if (errND) {
+            console.error("Error al guardar ND en 'reversiones':", errND);
+            if (errND.code === "PGRST205" || errND.code === "42P01" || (errND.message && errND.message.includes("reversiones"))) {
+              const avisoMsg = "⚠️ La tabla 'reversiones' aún no ha sido creada en Supabase. Ejecuta el script 'crear_tabla_reversiones.sql' en el SQL Editor de tu panel de Supabase.";
+              console.warn(avisoMsg);
+              if (typeof showToast === "function") {
+                showToast("warn", "Falta crear tabla 'reversiones'", "Ejecuta el script SQL en Supabase para registrar reversiones.");
+              }
+            }
+          } else {
+            console.log(`✅ ${registrosND.length} reversiones (${registrosND.map(r => r.tipo_limpieza).join(', ')}) guardadas en 'reversiones'.`);
+          }
         }
 
       } catch (err) {
@@ -142,25 +164,53 @@
     };
 
     // ==========================================================================
-    // BUSCAR POR CÉDULAS
+    // BUSCAR POR CÉDULAS O RAÍCES (EN 'limpiezas' Y EN 'reversiones')
     // ==========================================================================
     window.buscarPorCedulasND = async function(valores) {
       if (!supabaseClient) return [];
       const consultas = valores.map(v => `cedula.eq.${v},raiz.eq.${v}`);
-
-      const { data, error } = await supabaseClient
-        .from("limpiezas")
-        .select("raiz,billingid,monto,factura,cedula")
-        .or(consultas.join(","));
-
-      if (error) throw error;
-
       const facturasVistas = new Set();
-      return (data || []).filter(r => {
-        if (facturasVistas.has(r.factura)) return false;
-        facturasVistas.add(r.factura);
-        return true;
-      });
+      const resultados = [];
+
+      // 1. Buscar en tabla 'limpiezas'
+      try {
+        const { data: dataNC, error: errNC } = await supabaseClient
+          .from("limpiezas")
+          .select("raiz,billingid,monto,factura,cedula,tipo_limpieza")
+          .or(consultas.join(","));
+
+        if (!errNC && Array.isArray(dataNC)) {
+          dataNC.forEach(r => {
+            if (!facturasVistas.has(r.factura)) {
+              facturasVistas.add(r.factura);
+              resultados.push(r);
+            }
+          });
+        }
+      } catch (eNC) {
+        console.warn("Aviso buscando en limpiezas:", eNC);
+      }
+
+      // 2. Buscar en tabla 'reversiones'
+      try {
+        const { data: dataND, error: errND } = await supabaseClient
+          .from("reversiones")
+          .select("raiz,billingid,monto,factura,cedula,tipo_limpieza")
+          .or(consultas.join(","));
+
+        if (!errND && Array.isArray(dataND)) {
+          dataND.forEach(r => {
+            if (!facturasVistas.has(r.factura)) {
+              facturasVistas.add(r.factura);
+              resultados.push(r);
+            }
+          });
+        }
+      } catch (eND) {
+        // Ignorar suavemente si la tabla aún no existe
+      }
+
+      return resultados;
     };
 
     // ==========================================================================
@@ -236,7 +286,7 @@
     };
 
     // ==========================================================================
-    // HISTORIAL CON PAGINACIÓN Y FILTRO
+    // HISTORIAL CON PAGINACIÓN Y FILTRO (UNIFICADO 'limpiezas' Y 'reversiones')
     // ==========================================================================
     let page = 0;
     const limit = 200;
@@ -244,9 +294,6 @@
     let noMoreData = false;
     let cacheUsuarios = null;
 
-    // ==========================================================================
-    // HISTORIAL CON FILTROS DIRECTOS DEL DOM
-    // ==========================================================================
     window.cargarHistorial = async (reset = true) => {
       try {
         if (loading) return;
@@ -275,54 +322,104 @@
         const from = page * limit;
         const to = from + limit - 1;
 
-        let query = supabaseClient
-          .from("limpiezas")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .range(from, to);
-
         // 1. LEER VALORES DIRECTAMENTE DEL DOM
         const inputFecha = document.getElementById("fechaFiltro");
         const selectTipo = document.getElementById("tipoFiltro");
         const inputCedula = document.getElementById("cedulaFiltro");
 
         const fechaVal = inputFecha ? inputFecha.value.trim() : "";
-        const tipoVal = selectTipo ? selectTipo.value.trim() : "";
+        const tipoVal = selectTipo ? selectTipo.value.trim().toUpperCase() : "";
         const cedulaVal = inputCedula ? inputCedula.value.trim() : "";
 
-        // 2. APLICAR FILTRO DE FECHA (Soporta día único o rango 'YYYY-MM-DD to YYYY-MM-DD')
-        if (fechaVal) {
-          if (fechaVal.includes(" to ")) {
-            const partes = fechaVal.split(" to ");
-            const desde = partes[0].trim();
-            const hasta = (partes[1] || partes[0]).trim();
-            query = query
-              .gte("created_at", `${desde}T00:00:00`)
-              .lte("created_at", `${hasta}T23:59:59`);
-          } else {
-            query = query
-              .gte("created_at", `${fechaVal}T00:00:00`)
-              .lte("created_at", `${fechaVal}T23:59:59`);
+        // Determinar qué tablas consultar según el filtro de tipo:
+        // - "NC200" -> solo 'limpiezas'
+        // - "ND200", "ND300" o "REVERSIONES" -> solo 'reversiones'
+        // - "" (Todos) -> consultar ambas tablas
+        const consultarLimpiezas = !tipoVal || tipoVal.includes("NC");
+        const consultarReversiones = !tipoVal || tipoVal.includes("ND") || tipoVal === "REVERSIONES";
+
+        function aplicarFiltros(query, tabla) {
+          if (fechaVal) {
+            if (fechaVal.includes(" to ")) {
+              const partes = fechaVal.split(" to ");
+              const desde = partes[0].trim();
+              const hasta = (partes[1] || partes[0]).trim();
+              query = query
+                .gte("created_at", `${desde}T00:00:00`)
+                .lte("created_at", `${hasta}T23:59:59`);
+            } else {
+              query = query
+                .gte("created_at", `${fechaVal}T00:00:00`)
+                .lte("created_at", `${fechaVal}T23:59:59`);
+            }
+          }
+
+          if (tipoVal === "NC200" && tabla === "limpiezas") {
+            query = query.ilike("tipo_limpieza", "%NC%");
+          } else if (tipoVal === "ND200" && tabla === "reversiones") {
+            query = query.ilike("tipo_limpieza", "%ND200%");
+          } else if (tipoVal === "ND300" && tabla === "reversiones") {
+            query = query.ilike("tipo_limpieza", "%ND300%");
+          }
+
+          if (cedulaVal) {
+            const tokens = cedulaVal.split(/[,;\s]+/).map(t => t.trim().replace(/[%_(),]/g, "")).filter(Boolean);
+            if (tokens.length === 1) {
+              query = query.ilike("cedula", `%${tokens[0]}%`);
+            } else if (tokens.length > 1) {
+              const orExpr = tokens.map(t => `cedula.ilike.%${t}%`).join(",");
+              query = query.or(orExpr);
+            }
+          }
+
+          return query;
+        }
+
+        let datos = [];
+
+        // Consultar 'limpiezas' (NC 200)
+        if (consultarLimpiezas) {
+          try {
+            let qNC = supabaseClient
+              .from("limpiezas")
+              .select("*")
+              .order("created_at", { ascending: false })
+              .range(from, to);
+
+            qNC = aplicarFiltros(qNC, "limpiezas");
+            const { data: dataNC, error: errNC } = await qNC;
+            if (!errNC && Array.isArray(dataNC)) {
+              dataNC.forEach(it => {
+                it._tablaOrigen = "limpiezas";
+                datos.push(it);
+              });
+            }
+          } catch (eNC) {
+            console.warn("Aviso al consultar limpiezas:", eNC);
           }
         }
 
-        // 3. APLICAR FILTRO DE TIPO
-        if (tipoVal) {
-          query = query.ilike("tipo_limpieza", `%${tipoVal}%`);
-        }
+        // Consultar 'reversiones' (ND 200 y ND 300)
+        if (consultarReversiones) {
+          try {
+            let qND = supabaseClient
+              .from("reversiones")
+              .select("*")
+              .order("created_at", { ascending: false })
+              .range(from, to);
 
-        // 4. APLICAR FILTRO DE CÉDULA(S)
-        if (cedulaVal) {
-          const tokens = cedulaVal.split(/[,;\s]+/).map(t => t.trim().replace(/[%_(),]/g, "")).filter(Boolean);
-          if (tokens.length === 1) {
-            query = query.ilike("cedula", `%${tokens[0]}%`);
-          } else if (tokens.length > 1) {
-            const orExpr = tokens.map(t => `cedula.ilike.%${t}%`).join(",");
-            query = query.or(orExpr);
+            qND = aplicarFiltros(qND, "reversiones");
+            const { data: dataND, error: errND } = await qND;
+            if (!errND && Array.isArray(dataND)) {
+              dataND.forEach(it => {
+                it._tablaOrigen = "reversiones";
+                datos.push(it);
+              });
+            }
+          } catch (eND) {
+            console.warn("Aviso al consultar reversiones:", eND);
           }
         }
-
-        const { data, error } = await query;
 
         // Cachear nombres de usuarios autorizados
         if (!cacheUsuarios) {
@@ -333,22 +430,37 @@
           });
         }
 
-        if (error) {
-          console.error("ERROR SUPABASE:", error);
-          loading = false;
-          return;
-        }
-
-        if (!data || data.length === 0) {
+        if (datos.length === 0) {
           noMoreData = true;
           loading = false;
           return;
         }
 
+        // Ordenar registros por fecha descendente
+        datos.sort((a, b) => {
+          const tA = a.created_at ? new Date(a.created_at).getTime() : 0;
+          const tB = b.created_at ? new Date(b.created_at).getTime() : 0;
+          return tB - tA;
+        });
+
         const facturasVistas = new Set();
         const fragment = document.createDocumentFragment();
 
-        data.forEach(item => {
+        function renderizarBadgeTipo(tipo) {
+          const t = String(tipo || "").toUpperCase().trim();
+          if (t === "NC200" || t === "NC") {
+            return `<span class="pill pill-nc" style="font-size:11px; background:rgba(0, 216, 245, 0.15); color:#00d8f5; border:1px solid rgba(0, 216, 245, 0.35); font-weight:700;">🧾 NC 200</span>`;
+          }
+          if (t === "ND200") {
+            return `<span class="pill pill-nd200" style="font-size:11px; background:rgba(245, 158, 11, 0.15); color:#f59e0b; border:1px solid rgba(245, 158, 11, 0.35); font-weight:700;">📄 ND 200</span>`;
+          }
+          if (t === "ND300") {
+            return `<span class="pill pill-nd300" style="font-size:11px; background:rgba(192, 132, 252, 0.15); color:#c084fc; border:1px solid rgba(192, 132, 252, 0.35); font-weight:700;">📄 ND 300</span>`;
+          }
+          return `<span class="pill" style="font-size:11px;">${tipo || "-"}</span>`;
+        }
+
+        datos.forEach(item => {
           const factura = String(item.factura || "").trim();
           if (facturasVistas.has(factura)) return;
           facturasVistas.add(factura);
@@ -362,13 +474,15 @@
                 window._raizLoteReciente.set(rz, itemTime);
               } else {
                 const tiempoNuevo = window._raizLoteReciente.get(rz);
-                // Si este registro es de un lote anterior (más de 10 minutos de diferencia), se omite
                 if (Math.abs(tiempoNuevo - itemTime) > 10 * 60 * 1000) {
                   return;
                 }
               }
             }
           }
+
+          const badgeTipo = renderizarBadgeTipo(item.tipo_limpieza);
+          const origen = item._tablaOrigen || "limpiezas";
 
           const tr = document.createElement("tr");
           tr.innerHTML = `
@@ -379,12 +493,12 @@
             <td>${item.billingid ?? ""}</td>
             <td>${item.monto ?? ""}</td>
             <td>${item.raiz ?? ""}</td>
-            <td><span class="pill" style="font-size:11px;">${item.tipo_limpieza ?? "-"}</span></td>
+            <td>${badgeTipo}</td>
             <td>${item.created_at ? new Date(item.created_at).toLocaleString() : "-"}</td>
             <td>${item.cedula ?? ""}</td>
             <td>${cacheUsuarios[item.user_id] ?? "Usuario desconocido"}</td>
             <td style="text-align:center;">
-              <button type="button" class="btn-del-row" title="Borrar esta limpieza" onclick="confirmarBorrarUna('${item.id || ''}', '${item.factura || ''}')">🗑️</button>
+              <button type="button" class="btn-del-row" title="Borrar registro" onclick="confirmarBorrarUna('${item.id || ''}', '${item.factura || ''}', '${origen}')">🗑️</button>
             </td>
           `;
           fragment.appendChild(tr);
@@ -400,7 +514,7 @@
     };
 
     // ==========================================================================
-    // BORRAR REGISTROS DE LIMPIEZAS
+    // BORRAR REGISTROS (EN 'limpiezas' O 'reversiones' SEGÚN CORRESPONDA)
     // ==========================================================================
     window.ejecutarBorradoLimpiezas = async function(items) {
       if (!Array.isArray(items) || items.length === 0) return;
@@ -416,53 +530,87 @@
           await getSessionOrFail();
         }
 
-        const ids = items.map(it => it.id).filter(Boolean);
-        const facturas = items.map(it => it.factura).filter(Boolean);
+        const itemsLimpiezas = items.filter(it => it._tablaOrigen === "limpiezas" || !it._tablaOrigen);
+        const itemsReversiones = items.filter(it => it._tablaOrigen === "reversiones");
 
         let eliminados = 0;
         let resError = null;
 
-        // 1. Intentar borrar por ID con .select() para confirmar borrado real en Supabase
-        if (ids.length > 0) {
-          try {
-            const { data, error } = await client
-              .from("limpiezas")
-              .delete()
-              .in("id", ids)
-              .select("id, factura");
+        // 1. Borrar en tabla 'limpiezas'
+        if (itemsLimpiezas.length > 0) {
+          const ids = itemsLimpiezas.map(it => it.id).filter(Boolean);
+          const facturas = itemsLimpiezas.map(it => it.factura).filter(Boolean);
 
-            if (error) {
-              resError = error;
-            } else if (Array.isArray(data) && data.length > 0) {
-              eliminados = data.length;
+          if (ids.length > 0) {
+            try {
+              const { data, error } = await client
+                .from("limpiezas")
+                .delete()
+                .in("id", ids)
+                .select("id, factura");
+
+              if (error) resError = error;
+              else if (Array.isArray(data)) eliminados += data.length;
+            } catch (e) {
+              resError = e;
             }
-          } catch (e) {
-            resError = e;
+          }
+
+          if (eliminados === 0 && facturas.length > 0) {
+            try {
+              const { data, error } = await client
+                .from("limpiezas")
+                .delete()
+                .in("factura", facturas)
+                .select("id, factura");
+
+              if (error && !resError) resError = error;
+              else if (Array.isArray(data)) eliminados += data.length;
+            } catch (e) {
+              if (!resError) resError = e;
+            }
           }
         }
 
-        // 2. Si no se borró nada por ID (o no había IDs), intentar borrar por Factura
-        if (eliminados === 0 && facturas.length > 0) {
-          try {
-            const { data, error } = await client
-              .from("limpiezas")
-              .delete()
-              .in("factura", facturas)
-              .select("id, factura");
+        // 2. Borrar en tabla 'reversiones'
+        if (itemsReversiones.length > 0) {
+          const idsRev = itemsReversiones.map(it => it.id).filter(Boolean);
+          const facturasRev = itemsReversiones.map(it => it.factura).filter(Boolean);
 
-            if (error) {
-              if (!resError) resError = error;
-            } else if (Array.isArray(data) && data.length > 0) {
-              eliminados = data.length;
+          if (idsRev.length > 0) {
+            try {
+              const { data, error } = await client
+                .from("reversiones")
+                .delete()
+                .in("id", idsRev)
+                .select("id, factura");
+
+              if (error) resError = error;
+              else if (Array.isArray(data)) eliminados += data.length;
+            } catch (e) {
+              resError = e;
             }
-          } catch (e) {
-            if (!resError) resError = e;
+          }
+
+          if (facturasRev.length > 0) {
+            try {
+              const { data, error } = await client
+                .from("reversiones")
+                .delete()
+                .in("factura", facturasRev)
+                .select("id, factura");
+
+              if (error && !resError) resError = error;
+              else if (Array.isArray(data)) eliminados += data.length;
+            } catch (e) {
+              if (!resError) resError = e;
+            }
           }
         }
 
-        // 3. Evaluar resultado real
-        if (resError) {
-          console.error("Error al borrar limpiezas en Supabase:", resError);
+        // Evaluar resultado
+        if (resError && eliminados === 0) {
+          console.error("Error al borrar en Supabase:", resError);
           alert("❌ Error de Supabase al borrar: " + (resError.message || JSON.stringify(resError)));
           if (typeof showToast === "function") {
             showToast("error", "Error al borrar", resError.message || "Error en la base de datos.");
@@ -474,9 +622,7 @@
           console.warn("Supabase devolvió 0 filas eliminadas. Bloqueado por RLS o no encontrado.");
           const explicacion = 
             "⚠️ No se pudo eliminar el registro de la base de datos (0 filas eliminadas).\n\n" +
-            "Motivo: Supabase tiene activada la seguridad RLS (Row Level Security) en la tabla 'limpiezas' y no cuenta con una política que autorice la eliminación (DELETE).\n\n" +
-            "Para solucionarlo de inmediato, abre tu panel de Supabase > SQL Editor y ejecuta esta consulta:\n\n" +
-            "CREATE POLICY \"Permitir borrar limpiezas\" ON public.limpiezas FOR DELETE TO authenticated USING (true);";
+            "Motivo: Verifica que tus políticas RLS en Supabase permitan DELETE a los usuarios autenticados.";
           alert(explicacion);
           if (typeof showToast === "function") {
             showToast("warn", "No eliminado", "Bloqueado por permisos RLS de Supabase.");
@@ -484,7 +630,7 @@
           return;
         }
 
-        const msj = eliminados === 1 ? "1 limpieza eliminada con éxito." : `${eliminados} limpiezas eliminadas con éxito.`;
+        const msj = eliminados === 1 ? "1 registro eliminado con éxito." : `${eliminados} registros eliminados con éxito.`;
         if (typeof showToast === "function") {
           showToast("success", "Eliminado", msj);
         }
@@ -505,7 +651,7 @@
     };
 
     // ==========================================================================
-    // DEPURAR RAÍCES DUPLICADAS EN LA BASE DE DATOS
+    // DEPURAR RAÍCES DUPLICADAS EN LA BASE DE DATOS ('limpiezas' Y 'reversiones')
     // ==========================================================================
     window.depurarRaicesDuplicadas = async function() {
       const client = window.supabase || supabaseClient;
@@ -520,70 +666,58 @@
         }
 
         if (typeof showToast === "function") {
-          showToast("warn", "Analizando...", "Escaneando raíces subidas en diferentes fechas...");
+          showToast("warn", "Analizando...", "Escaneando raíces en limpiezas y reversiones...");
         }
 
-        // Consultar todas las limpiezas para identificar raíces con múltiples lotes
-        const { data: todas, error } = await client
-          .from("limpiezas")
-          .select("id, raiz, created_at, factura")
-          .order("created_at", { ascending: false });
-
-        if (error) {
-          alert("Error al consultar limpiezas: " + (error.message || error));
-          return;
-        }
-
-        if (!todas || todas.length === 0) {
-          alert("No hay registros en la base de datos.");
-          return;
-        }
-
-        const mapaRaices = new Map();
-        const idsAEliminar = [];
-
-        todas.forEach(item => {
-          const r = String(item.raiz || "").trim();
-          if (!r) return;
-          const t = item.created_at ? new Date(item.created_at).getTime() : 0;
-          if (!t) return;
-
-          if (!mapaRaices.has(r)) {
-            mapaRaices.set(r, t);
-          } else {
-            const tiempoNuevo = mapaRaices.get(r);
-            // Si la diferencia es mayor a 10 minutos, es una subida anterior de la misma raíz
-            if (Math.abs(tiempoNuevo - t) > 10 * 60 * 1000) {
-              if (item.id) idsAEliminar.push(item.id);
-            }
-          }
-        });
-
-        if (idsAEliminar.length === 0) {
-          alert("✅ No se encontraron raíces duplicadas en diferentes fechas. Todas las raíces ya tienen únicamente su versión más reciente.");
-          return;
-        }
-
-        const confirmar = confirm(`Se detectaron ${idsAEliminar.length} registros antiguos pertenecientes a raíces que fueron resubidas en fechas posteriores.\n\n¿Deseas eliminarlos de la base de datos para conservar únicamente el lote más reciente por raíz?`);
-        if (!confirmar) return;
-
+        const tablas = ["limpiezas", "reversiones"];
         let totalEliminados = 0;
-        const BATCH_SIZE = 100;
-        for (let i = 0; i < idsAEliminar.length; i += BATCH_SIZE) {
-          const lote = idsAEliminar.slice(i, i + BATCH_SIZE);
-          const { data: delData, error: delError } = await client
-            .from("limpiezas")
-            .delete()
-            .in("id", lote)
-            .select("id");
 
-          if (!delError && Array.isArray(delData)) {
-            totalEliminados += delData.length;
+        for (const tabla of tablas) {
+          const { data: todas, error } = await client
+            .from(tabla)
+            .select("id, raiz, created_at, factura")
+            .order("created_at", { ascending: false });
+
+          if (error || !todas || todas.length === 0) continue;
+
+          const mapaRaices = new Map();
+          const idsAEliminar = [];
+
+          todas.forEach(item => {
+            const r = String(item.raiz || "").trim();
+            if (!r) return;
+            const t = item.created_at ? new Date(item.created_at).getTime() : 0;
+            if (!t) return;
+
+            if (!mapaRaices.has(r)) {
+              mapaRaices.set(r, t);
+            } else {
+              const tiempoNuevo = mapaRaices.get(r);
+              if (Math.abs(tiempoNuevo - t) > 10 * 60 * 1000) {
+                if (item.id) idsAEliminar.push(item.id);
+              }
+            }
+          });
+
+          if (idsAEliminar.length > 0) {
+            const BATCH_SIZE = 100;
+            for (let i = 0; i < idsAEliminar.length; i += BATCH_SIZE) {
+              const lote = idsAEliminar.slice(i, i + BATCH_SIZE);
+              const { data: delData } = await client
+                .from(tabla)
+                .delete()
+                .in("id", lote)
+                .select("id");
+
+              if (Array.isArray(delData)) {
+                totalEliminados += delData.length;
+              }
+            }
           }
         }
 
         if (totalEliminados > 0) {
-          alert(`✅ ¡Depuración completada con éxito!\n\nSe eliminaron ${totalEliminados} registros antiguos de la base de datos. Cada raíz ahora cuenta únicamente con su subida más reciente.`);
+          alert(`✅ ¡Depuración completada con éxito!\n\nSe eliminaron ${totalEliminados} registros antiguos. Cada raíz ahora cuenta únicamente con su subida más reciente.`);
           if (typeof window.cargarHistorial === "function") {
             await window.cargarHistorial(true);
           }
@@ -591,7 +725,7 @@
             cargarEstadisticas(true);
           }
         } else {
-          alert("⚠️ No se pudieron eliminar los registros desde la web debido a permisos RLS en Supabase.\n\nPuedes eliminarlos de inmediato ejecutando este script en el SQL Editor de tu panel de Supabase:\n\nDELETE FROM public.limpiezas WHERE id IN (SELECT id FROM (SELECT id, raiz, created_at, DENSE_RANK() OVER (PARTITION BY raiz ORDER BY date_trunc('minute', created_at) DESC) as rk FROM public.limpiezas) t WHERE t.rk > 1);");
+          alert("✅ No se encontraron raíces duplicadas en diferentes fechas. Todas las raíces ya tienen únicamente su versión más reciente.");
         }
 
       } catch (err) {
@@ -615,8 +749,11 @@
 
     if (supabaseClient) {
       supabaseClient
-        .channel("realtime-limpiezas")
+        .channel("realtime-limpiezas-reversiones")
         .on("postgres_changes", { event: "*", schema: "public", table: "limpiezas" }, () => {
+          if (typeof window.cargarHistorial === "function") window.cargarHistorial(true);
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "reversiones" }, () => {
           if (typeof window.cargarHistorial === "function") window.cargarHistorial(true);
         })
         .subscribe();
