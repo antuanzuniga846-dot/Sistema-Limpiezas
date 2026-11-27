@@ -44,19 +44,30 @@
     // VALIDAR SESIÓN
     // ==========================================================================
     async function getSessionOrFail() {
-      if (!supabaseClient) throw new Error("Supabase no inicializado");
-      const { data: { session } } = await supabaseClient.auth.getSession();
+      let u = (typeof usuarioLogueado !== "undefined" && usuarioLogueado) ? usuarioLogueado : null;
+      if (!u) {
+        try {
+          const s = localStorage.getItem("sesionLimpiezas_v1") || sessionStorage.getItem("sesionLimpiezas_v1");
+          if (s) u = JSON.parse(s);
+        } catch(e) {}
+      }
 
-      if (!session?.user) {
+      if (!u) {
         if (typeof showToast === "function") {
-          showToast("error", "Sesión expirada", "Vuelve a iniciar sesión");
+          showToast("error", "Sesión requerida", "Por favor inicia sesión para continuar");
         }
-        await supabaseClient.auth.signOut();
-        await refreshGate();
+        const modal = document.getElementById("modalLogin");
+        if (modal) modal.style.display = "flex";
         throw new Error("No session");
       }
 
-      return session;
+      return {
+        user: {
+          id: u.id || u.usuario,
+          email: u.usuario,
+          user_metadata: { name: u.nombre }
+        }
+      };
     }
     window.getSessionOrFail = getSessionOrFail;
 
@@ -73,8 +84,9 @@
       }
 
       try {
-        const { data: { session } } = await client.auth.getSession();
-        const userId = session?.user?.id || null;
+        const session = await getSessionOrFail();
+        let u = (typeof usuarioLogueado !== "undefined" && usuarioLogueado) ? usuarioLogueado : null;
+        const userId = (u && u.id) ? u.id : (session?.user?.id || null);
 
         // Separar según la regla:
         // - NC200 (Limpiezas NC) -> se guardan en la tabla 'limpiezas'
@@ -146,11 +158,15 @@
 
           if (errND) {
             console.error("Error al guardar ND en 'reversiones':", errND);
-            if (errND.code === "PGRST205" || errND.code === "42P01" || (errND.message && errND.message.includes("reversiones"))) {
-              const avisoMsg = "⚠️ La tabla 'reversiones' aún no ha sido creada en Supabase. Ejecuta el script 'crear_tabla_reversiones.sql' en el SQL Editor de tu panel de Supabase.";
+            if (errND.code === "PGRST205") {
+              const avisoMsg = "⚠️ Supabase aún no tiene la tabla 'reversiones' en la caché de su API (PGRST205). Ejecuta en el SQL Editor: GRANT ALL ON TABLE public.reversiones TO anon, authenticated; NOTIFY pgrst, 'reload schema';";
               console.warn(avisoMsg);
               if (typeof showToast === "function") {
-                showToast("warn", "Falta crear tabla 'reversiones'", "Ejecuta el script SQL en Supabase para registrar reversiones.");
+                showToast("warn", "Falta permiso API en 'reversiones'", "Ejecuta los permisos en el SQL Editor de Supabase.");
+              }
+            } else {
+              if (typeof showToast === "function") {
+                showToast("error", "Error al guardar reversión", errND.message || "Error en Supabase.");
               }
             }
           } else {
@@ -214,76 +230,33 @@
     };
 
     // ==========================================================================
-    // AUTH & GATE
+    // AUTH & GATE (Compatibilidad con usuarios_limpiezas y auth.js)
     // ==========================================================================
     async function isAuthorized() {
-      if (!supabaseClient) return false;
-      const { data: { session } } = await supabaseClient.auth.getSession();
-      if (!session?.user) return false;
-
-      const { data } = await supabaseClient
-        .from("autorizados")
-        .select("user_id, iniciales")
-        .eq("user_id", session.user.id)
-        .maybeSingle();
-
-      if (data) {
-        window.currentUserInitials = data.iniciales;
-      }
-
-      return !!data;
+      return !!(window.usuarioLogueado || localStorage.getItem("sesionLimpiezas_v1") || sessionStorage.getItem("sesionLimpiezas_v1"));
     }
 
     async function refreshGate() {
-      if (!supabaseClient) return;
-      const { data: { session } } = await supabaseClient.auth.getSession();
-      const logged = !!session?.user;
+      const modal = document.getElementById("modalLogin");
+      const u = window.usuarioLogueado || (() => {
+        try {
+          const s = localStorage.getItem("sesionLimpiezas_v1") || sessionStorage.getItem("sesionLimpiezas_v1");
+          return s ? JSON.parse(s) : null;
+        } catch(e) { return null; }
+      })();
 
-      if (!logged) {
-        if (gate) gate.style.display = "grid";
-        return;
+      if (u) {
+        if (modal) modal.style.display = "none";
+        if (typeof actualizarUIUsuario === "function") actualizarUIUsuario();
+      } else {
+        if (modal) modal.style.display = "flex";
       }
-
-      const email = session.user.email || "";
-      const username = email.split("@")[0];
-      if (username) setUserTag(username);
-
-      const ok = await isAuthorized();
-
-      if (!ok) {
-        await supabaseClient.auth.signOut();
-        if (gate) gate.style.display = "grid";
-        setMsg("❌ Usuario NO autorizado.");
-        return;
-      }
-
-      if (gate) gate.style.display = "none";
-      setMsg("");
     }
     window.refreshGate = refreshGate;
 
-    window.authLogin = async () => {
-      if (!supabaseClient) return setMsg("Error al conectar con el servidor.");
-      setMsg("");
-      const user = document.getElementById("authUser").value.trim().toLowerCase();
-      const pass = document.getElementById("authPass").value.trim();
-
-      if (!user || !pass) return setMsg("Falta usuario o contraseña.");
-
-      const email = `${user}@${USER_DOMAIN}`;
-      const { error } = await supabaseClient.auth.signInWithPassword({ email, password: pass });
-
-      if (error) return setMsg(error.message);
-
-      setUserTag(user);
-      await refreshGate();
-      await window.cargarHistorial(true);
-    };
-
-    window.authLogout = async () => {
-      if (supabaseClient) await supabaseClient.auth.signOut();
-      await refreshGate();
-    };
+    window.authLogin = () => { if (typeof ejecutarLogin === "function") ejecutarLogin(); };
+    window.authRegister = () => { if (typeof cambiarTabLogin === "function") cambiarTabLogin('registro'); };
+    window.authLogout = () => { if (typeof cerrarSesionUsuario === "function") cerrarSesionUsuario(); };
 
     // ==========================================================================
     // HISTORIAL CON PAGINACIÓN Y FILTRO (UNIFICADO 'limpiezas' Y 'reversiones')
@@ -421,13 +394,22 @@
           }
         }
 
-        // Cachear nombres de usuarios autorizados
+        // Cachear nombres de usuarios desde usuarios_limpiezas y autorizados
         if (!cacheUsuarios) {
-          const { data: usuarios } = await supabaseClient.from("autorizados").select("user_id, Nombre");
           cacheUsuarios = {};
-          (usuarios || []).forEach(u => {
-            cacheUsuarios[u.user_id] = u.Nombre;
-          });
+          try {
+            const { data: usuarios } = await supabaseClient.from("usuarios_limpiezas").select("id, nombre, usuario");
+            (usuarios || []).forEach(u => {
+              if (u.id) cacheUsuarios[u.id] = u.nombre || u.usuario;
+              if (u.usuario) cacheUsuarios[u.usuario] = u.nombre || u.usuario;
+            });
+          } catch(e) {}
+          try {
+            const { data: auts } = await supabaseClient.from("autorizados").select("user_id, Nombre");
+            (auts || []).forEach(u => {
+              if (u.user_id && !cacheUsuarios[u.user_id]) cacheUsuarios[u.user_id] = u.Nombre;
+            });
+          } catch(e) {}
         }
 
         if (datos.length === 0) {
@@ -761,6 +743,9 @@
 
     // Inicialización de Auth y carga inicial
     (async () => {
+      if (typeof cargarUsuariosDesdeSupabase === "function") {
+        await cargarUsuariosDesdeSupabase();
+      }
       await refreshGate();
       await window.cargarHistorial(true);
       window.dispatchEvent(new Event("supabase-ready"));

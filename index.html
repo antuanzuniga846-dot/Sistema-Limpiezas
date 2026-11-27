@@ -13,25 +13,107 @@
 </head>
 
 <body>
-<!-- AUTH GATE -->
-<div id="authGate" style="position:fixed; inset:0; display:none; place-items:center; padding:18px; background:rgba(0,0,0,.55); backdrop-filter: blur(10px); z-index:99999;">
-  <div style="width:min(520px, 100%); border:1px solid rgba(255,255,255,.14); border-radius:18px; padding:16px; background:rgba(255,255,255,.08); box-shadow: 0 18px 55px rgba(0,0,0,.55);">
-    <h3 style="margin:0 0 6px;">Iniciar sesión</h3>
-    <p style="margin:0 0 14px; color:rgba(232,241,255,.72); font-size:12px;">Acceso al Sistema de Limpiezas</p>
+<!-- ======================================================= -->
+<!-- MODAL DE INICIO DE SESIÓN / REGISTRO (AUTH GATE)        -->
+<!-- ======================================================= -->
+<div id="modalLogin" class="modal-overlay" style="display: flex;">
+  <div class="modal-content login-box">
+    <div style="font-size: 2.8rem; text-align: center; margin-bottom: 8px;">🔐</div>
+    <h2 style="margin: 0 0 6px 0; font-size: 1.35rem; color: var(--text);">Sistema de Limpiezas</h2>
+    <p style="font-size: 0.84rem; color: var(--muted); margin-bottom: 16px;">Ingresa tus credenciales para acceder a la plataforma.</p>
 
-    <label>Usuario</label>
-    <input id="authUser" type="text" placeholder="Usuario">
-
-    <label style="margin-top:10px;">Contraseña</label>
-    <input id="authPass" type="password" placeholder="••••••••" />
-
-    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
-      <button class="btn btnPrimary" type="button" onclick="authLogin()">Entrar</button>
-      <button class="btn btnPrimary" type="button" onclick="authRegister()">Crear cuenta</button>
-      <button class="btn btnPrimary" type="button" onclick="authLogout()">Salir</button>
+    <div class="login-tabs">
+      <button type="button" id="tabLoginIngreso" class="login-tab-btn active" onclick="cambiarTabLogin('ingreso')">Iniciar Sesión</button>
+      <button type="button" id="tabLoginRegistro" class="login-tab-btn" onclick="cambiarTabLogin('registro')">Registrarse</button>
     </div>
 
-    <div style="margin-top:10px; color:rgba(232,241,255,.72); font-size:12px;" id="authMsg"></div>
+    <!-- MENSAJE DE ERROR / ESTADO INLINE -->
+    <div id="loginFeedback" style="display: none; padding: 10px; border-radius: 8px; margin-bottom: 12px; font-size: 0.84rem; font-weight: bold; text-align: left;"></div>
+
+    <!-- FORMULARIO DE INGRESO -->
+    <div id="formIngreso">
+      <div class="campo-wrapper">
+        <label>Usuario:</label>
+        <input type="text" id="txtLoginUser" placeholder="ej: mc2000283" autocomplete="username" onkeydown="if(event.key==='Enter') document.getElementById('txtLoginPass').focus();">
+      </div>
+
+      <div class="campo-wrapper">
+        <label>Contraseña:</label>
+        <div class="password-wrapper">
+          <input type="password" id="txtLoginPass" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter') ejecutarLogin();">
+          <span class="password-toggle-icon" onclick="togglePasswordVisibilidad('txtLoginPass', this)">👁️</span>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; margin: 12px 0; font-size: 0.82rem;">
+        <label style="margin:0; cursor:pointer; display:flex; align-items:center; gap:6px; color:var(--muted);">
+          <input type="checkbox" id="chkRecordarSesion" checked style="width:auto; margin:0;"> Recordar mi sesión
+        </label>
+      </div>
+
+      <button type="button" class="btn-action" style="margin-top: 10px;" onclick="ejecutarLogin()">🚀 Entrar al Sistema</button>
+
+      <div style="margin-top: 14px; font-size: 0.76rem; color: var(--muted); background: rgba(0,0,0,0.35); padding: 10px; border-radius: 8px; text-align: left; line-height: 1.4;">
+        💡 <strong>Acceso de agentes:</strong> Usa tu código de usuario (sin <code>@sistema.local</code>, ej: <code>mc2000283</code>, <code>eh15359</code>, <code>cm088320</code>).
+      </div>
+    </div>
+
+    <!-- FORMULARIO DE REGISTRO -->
+    <div id="formRegistro" style="display: none;">
+      <div class="campo-wrapper">
+        <label>Nombre Completo:</label>
+        <input type="text" id="txtRegNombre" placeholder="ej: María Chavarría">
+      </div>
+
+      <div class="campo-wrapper">
+        <label>Usuario (sin espacios):</label>
+        <input type="text" id="txtRegUser" placeholder="ej: mc2000283" oninput="this.value = this.value.toLowerCase().replace(/\s+/g, '');">
+      </div>
+
+      <div class="campo-wrapper">
+        <label>Contraseña:</label>
+        <div class="password-wrapper">
+          <input type="password" id="txtRegPass" placeholder="Crea tu contraseña">
+          <span class="password-toggle-icon" onclick="togglePasswordVisibilidad('txtRegPass', this)">👁️</span>
+        </div>
+      </div>
+
+      <button type="button" class="btn-action" style="margin-top: 14px; background: #16a34a; color:#fff;" onclick="ejecutarRegistro()">✨ Crear Cuenta</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================= -->
+<!-- MODAL: GESTIÓN DE USUARIOS Y PERMISOS (SOLO EDITORES)   -->
+<!-- ======================================================= -->
+<div id="modalAdminUsuarios" class="modal-overlay">
+  <div class="modal-content" style="max-width: 580px;">
+    <h3 style="margin-top: 0; display: flex; align-items: center; gap: 8px;">
+      <span>👥 Gestión de Usuarios y Permisos</span>
+    </h3>
+    <p style="font-size: 0.82rem; color: var(--muted);">Administra los usuarios autorizados, cambia sus contraseñas o asígnales roles.</p>
+
+    <div style="background: rgba(0,0,0,0.35); padding: 12px; border-radius: 8px; margin-bottom: 14px; border: 1px solid rgba(255,255,255,0.1);">
+      <h4 style="margin: 0 0 8px 0; font-size: 0.85rem; color: var(--accent1);">➕ Registrar / Modificar Usuario</h4>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+        <input type="text" id="txtAdminNuevoUser" placeholder="Usuario (ej: mc2000283)" style="margin:0; font-size:0.85rem;">
+        <input type="text" id="txtAdminNuevoNombre" placeholder="Nombre completo" style="margin:0; font-size:0.85rem;">
+        <input type="text" id="txtAdminNuevoPass" placeholder="Nueva Contraseña" style="margin:0; font-size:0.85rem;">
+        <select id="selAdminNuevoRol" style="margin:0; font-size:0.85rem;">
+          <option value="editor">Editor (Administrador)</option>
+          <option value="solicitante" selected>Solicitante (Agente)</option>
+        </select>
+      </div>
+      <button type="button" class="btn-action" style="margin-top: 8px; padding: 8px;" onclick="guardarUsuarioDesdeAdmin()">Guardar Usuario</button>
+    </div>
+
+    <div style="max-height: 220px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 6px; background: rgba(0,0,0,0.3);" id="listaUsuariosAdminUI">
+      <!-- Lista de usuarios renderizada dinámicamente -->
+    </div>
+
+    <div style="display: flex; justify-content: flex-end; margin-top: 15px;">
+      <button type="button" class="btn-secondary" onclick="cerrarModalAdminUsuarios()">Cerrar</button>
+    </div>
   </div>
 </div>
 
@@ -77,6 +159,14 @@
 
         <button type="button" class="navBtn" data-page="plantillas" onclick="go('plantillas')">
           <span class="icon">📁</span> <span class="nav-text">Plantillas</span>
+        </button>
+
+        <button type="button" class="navBtn" id="sidebarBtnAdmin" onclick="abrirModalAdminUsuarios()" style="display:none;" title="Gestión de Usuarios y Permisos">
+          <span class="icon">👥</span> <span class="nav-text">Usuarios</span>
+        </button>
+
+        <button type="button" class="navBtn" id="sidebarBtnLogout" onclick="cerrarSesionUsuario()" style="display:none;" title="Cerrar Sesión">
+          <span class="icon">🚪</span> <span class="nav-text">Cerrar Sesión</span>
         </button>
       </div>
 
@@ -636,6 +726,7 @@ document.addEventListener("DOMContentLoaded", () => {
 <script src="js/plantillas.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="js/estadisticas.js"></script>
+<script src="js/auth.js"></script>
 <script src="js/supabase.js"></script>
 <script src="js/app.js"></script>
 

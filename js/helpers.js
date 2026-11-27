@@ -69,7 +69,17 @@
     if (window.currentUserTag && String(window.currentUserTag).trim()) {
       return String(window.currentUserTag).trim();
     }
+    if (typeof usuarioLogueado !== "undefined" && usuarioLogueado && usuarioLogueado.usuario) {
+      return String(usuarioLogueado.usuario).trim();
+    }
     const ls = localStorage.getItem("userTag");
     if (ls && ls.trim()) return ls.trim();
+    try {
+      const s = localStorage.getItem("sesionLimpiezas_v1") || sessionStorage.getItem("sesionLimpiezas_v1");
+      if (s) {
+        const u = JSON.parse(s);
+        if (u && (u.usuario || u.nombre)) return String(u.usuario || u.nombre).trim();
+      }
+    } catch(e) {}
     return "cm088320"; // fallback
   }
