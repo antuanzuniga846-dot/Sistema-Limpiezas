@@ -1191,14 +1191,14 @@ body.has-custom-bg .hero-card {
 }
 
 .modal-content {
-  background: var(--card, #1a1e29);
-  color: var(--text, #fff);
+  background: #111827;
+  color: #e8f1ff;
   padding: 24px;
   border-radius: 16px;
   max-width: 460px;
   width: 92%;
-  border: 1.5px solid var(--accent1, #38bdf8);
-  box-shadow: 0 18px 55px rgba(0, 0, 0, 0.65), 0 0 30px rgba(56, 189, 248, 0.15);
+  border: 1.5px solid var(--accent1, #00d8f5);
+  box-shadow: 0 18px 55px rgba(0, 0, 0, 0.75), 0 0 30px rgba(0, 216, 245, 0.15);
   box-sizing: border-box;
 }
 
@@ -1209,16 +1209,16 @@ body.has-custom-bg .hero-card {
 
 .login-tabs {
   display: flex;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
   margin-bottom: 18px;
 }
 
 .login-tab-btn {
   flex: 1;
   padding: 10px;
-  background: none;
+  background: transparent;
   border: none;
-  color: var(--muted, rgba(232, 241, 255, 0.6));
+  color: #94a3b8;
   font-weight: bold;
   cursor: pointer;
   border-bottom: 2px solid transparent;
@@ -1227,8 +1227,8 @@ body.has-custom-bg .hero-card {
 }
 
 .login-tab-btn.active {
-  color: var(--accent1, #38bdf8);
-  border-bottom-color: var(--accent1, #38bdf8);
+  color: var(--accent1, #00d8f5) !important;
+  border-bottom-color: var(--accent1, #00d8f5) !important;
 }
 
 .campo-wrapper {
@@ -1240,7 +1240,7 @@ body.has-custom-bg .hero-card {
   display: block;
   font-size: 0.82rem;
   margin: 4px 0;
-  color: rgba(232, 241, 255, 0.85);
+  color: #cbd5e1;
 }
 
 .modal-content input[type="text"],
@@ -1251,19 +1251,27 @@ body.has-custom-bg .hero-card {
   margin: 6px 0;
   padding: 10px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(0, 0, 0, 0.35);
-  color: #fff;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #f8fafc;
   box-sizing: border-box;
   font-size: 0.92rem;
   transition: border-color 0.2s;
 }
 
+.modal-content input:-webkit-autofill,
+.modal-content input:-webkit-autofill:hover,
+.modal-content input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 30px #1e293b inset !important;
+  -webkit-text-fill-color: #f8fafc !important;
+  caret-color: #f8fafc;
+}
+
 .modal-content input:focus,
 .modal-content select:focus {
   outline: none;
-  border-color: var(--accent1, #38bdf8);
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.35);
+  border-color: var(--accent1, #00d8f5);
+  box-shadow: 0 0 8px rgba(0, 216, 245, 0.35);
 }
 
 .password-wrapper {
@@ -1278,14 +1286,14 @@ body.has-custom-bg .hero-card {
   cursor: pointer;
   user-select: none;
   font-size: 1.1rem;
-  color: var(--muted, #aaa);
+  color: #94a3b8;
 }
 
 .btn-action {
   width: 100%;
   padding: 11px;
-  background: var(--accent1, #38bdf8);
-  color: #0b101b;
+  background: linear-gradient(135deg, var(--accent1, #00d8f5), var(--accent2, #0072ff));
+  color: #040810;
   border: none;
   border-radius: 8px;
   font-weight: 700;

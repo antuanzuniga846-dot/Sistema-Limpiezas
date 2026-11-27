@@ -9,7 +9,7 @@ const TABLA_USUARIOS = "usuarios_limpiezas";
 const USUARIOS_INICIALES = [
   { id: "87b58779-fee0-45ed-8e32-f7357c27b020", usuario: "aa2000284", nombre: "Adriel Arias Torres",          password: "Juegos+11", rol: "solicitante", activo: true },
   { id: "84ef032e-2352-4c11-a3bf-0b2dd8faeaca", usuario: "er204206",  nombre: "Fabricio Rivera Duarte",       password: "Juegos+11", rol: "solicitante", activo: true },
-  { id: "jj2001400",                            usuario: "jj2001400", nombre: "Usuario JJ2001400",            password: "Juegos+11", rol: "solicitante", activo: true },
+  { id: "11111111-1111-4111-8111-111111111111", usuario: "jj2001400", nombre: "Usuario JJ2001400",            password: "Juegos+11", rol: "solicitante", activo: true },
   { id: "8d7d8fd3-0d90-4c5b-9085-9e0c0ee61472", usuario: "sr2000287", nombre: "Sebastian Rodriguez Rodriguez",password: "Juegos+11", rol: "solicitante", activo: true },
   { id: "ac35918f-b023-4a1a-a0e3-6195ce1fe872", usuario: "eh15359",   nombre: "Enoc Herrera Badilla",         password: "Juegos+11", rol: "solicitante", activo: true },
   { id: "b520b6da-58b0-4e72-bf16-45f4fb63f4f1", usuario: "mc2000283", nombre: "María José Chavarría Abarca",  password: "Juegos+11", rol: "solicitante", activo: true },

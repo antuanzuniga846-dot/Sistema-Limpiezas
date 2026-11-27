@@ -7,7 +7,7 @@
   <!-- Favicon normal -->
   <link rel="icon" type="image/png" href="img/favicon.png">
   <!-- Styles CSS -->
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=20261127">
   <!-- Para iPhone / Apple -->
   <link rel="apple-touch-icon" href="img/favicon.png">
 </head>
@@ -17,10 +17,10 @@
 <!-- MODAL DE INICIO DE SESIÓN / REGISTRO (AUTH GATE)        -->
 <!-- ======================================================= -->
 <div id="modalLogin" class="modal-overlay" style="display: flex;">
-  <div class="modal-content login-box">
+  <div class="modal-content login-box" style="background: #111827; border: 1.5px solid #00d8f5; color: #e8f1ff;">
     <div style="font-size: 2.8rem; text-align: center; margin-bottom: 8px;">🔐</div>
-    <h2 style="margin: 0 0 6px 0; font-size: 1.35rem; color: var(--text);">Sistema de Limpiezas</h2>
-    <p style="font-size: 0.84rem; color: var(--muted); margin-bottom: 16px;">Ingresa tus credenciales para acceder a la plataforma.</p>
+    <h2 style="margin: 0 0 6px 0; font-size: 1.35rem; color: #ffffff;">Sistema de Limpiezas</h2>
+    <p style="font-size: 0.84rem; color: #94a3b8; margin-bottom: 16px;">Ingresa tus credenciales para acceder a la plataforma.</p>
 
     <div class="login-tabs">
       <button type="button" id="tabLoginIngreso" class="login-tab-btn active" onclick="cambiarTabLogin('ingreso')">Iniciar Sesión</button>
@@ -33,52 +33,48 @@
     <!-- FORMULARIO DE INGRESO -->
     <div id="formIngreso">
       <div class="campo-wrapper">
-        <label>Usuario:</label>
-        <input type="text" id="txtLoginUser" placeholder="ej: mc2000283" autocomplete="username" onkeydown="if(event.key==='Enter') document.getElementById('txtLoginPass').focus();">
+        <label style="color: #cbd5e1;">Usuario:</label>
+        <input type="text" id="txtLoginUser" placeholder="ej: mc2000283" autocomplete="off" onkeydown="if(event.key==='Enter') document.getElementById('txtLoginPass').focus();">
       </div>
 
       <div class="campo-wrapper">
-        <label>Contraseña:</label>
+        <label style="color: #cbd5e1;">Contraseña:</label>
         <div class="password-wrapper">
-          <input type="password" id="txtLoginPass" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter') ejecutarLogin();">
+          <input type="password" id="txtLoginPass" placeholder="••••••••" autocomplete="off" onkeydown="if(event.key==='Enter') ejecutarLogin();">
           <span class="password-toggle-icon" onclick="togglePasswordVisibilidad('txtLoginPass', this)">👁️</span>
         </div>
       </div>
 
       <div style="display: flex; justify-content: space-between; align-items: center; margin: 12px 0; font-size: 0.82rem;">
-        <label style="margin:0; cursor:pointer; display:flex; align-items:center; gap:6px; color:var(--muted);">
+        <label style="margin:0; cursor:pointer; display:flex; align-items:center; gap:6px; color:#94a3b8;">
           <input type="checkbox" id="chkRecordarSesion" checked style="width:auto; margin:0;"> Recordar mi sesión
         </label>
       </div>
 
-      <button type="button" class="btn-action" style="margin-top: 10px;" onclick="ejecutarLogin()">🚀 Entrar al Sistema</button>
-
-      <div style="margin-top: 14px; font-size: 0.76rem; color: var(--muted); background: rgba(0,0,0,0.35); padding: 10px; border-radius: 8px; text-align: left; line-height: 1.4;">
-        💡 <strong>Acceso de agentes:</strong> Usa tu código de usuario (sin <code>@sistema.local</code>, ej: <code>mc2000283</code>, <code>eh15359</code>, <code>cm088320</code>).
-      </div>
+      <button type="button" id="btnLoginSubmit" class="btn btnPrimary" style="width: 100%; justify-content: center; margin-top: 10px; padding: 12px; font-size: 1rem; background: linear-gradient(135deg, #00d8f5, #0072ff); color: #040810; font-weight: 700;" onclick="ejecutarLogin()">🚀 Entrar al Sistema</button>
     </div>
 
     <!-- FORMULARIO DE REGISTRO -->
     <div id="formRegistro" style="display: none;">
       <div class="campo-wrapper">
-        <label>Nombre Completo:</label>
-        <input type="text" id="txtRegNombre" placeholder="ej: María Chavarría">
+        <label style="color: #cbd5e1;">Nombre Completo:</label>
+        <input type="text" id="txtRegNombre" placeholder="ej: María Chavarría" autocomplete="off">
       </div>
 
       <div class="campo-wrapper">
-        <label>Usuario (sin espacios):</label>
-        <input type="text" id="txtRegUser" placeholder="ej: mc2000283" oninput="this.value = this.value.toLowerCase().replace(/\s+/g, '');">
+        <label style="color: #cbd5e1;">Usuario (sin espacios):</label>
+        <input type="text" id="txtRegUser" placeholder="ej: mc2000283" autocomplete="off" oninput="this.value = this.value.toLowerCase().replace(/\s+/g, '');">
       </div>
 
       <div class="campo-wrapper">
-        <label>Contraseña:</label>
+        <label style="color: #cbd5e1;">Contraseña:</label>
         <div class="password-wrapper">
-          <input type="password" id="txtRegPass" placeholder="Crea tu contraseña">
+          <input type="password" id="txtRegPass" placeholder="Crea tu contraseña" autocomplete="off">
           <span class="password-toggle-icon" onclick="togglePasswordVisibilidad('txtRegPass', this)">👁️</span>
         </div>
       </div>
 
-      <button type="button" class="btn-action" style="margin-top: 14px; background: #16a34a; color:#fff;" onclick="ejecutarRegistro()">✨ Crear Cuenta</button>
+      <button type="button" class="btn btnPrimary" style="width: 100%; justify-content: center; margin-top: 14px; padding: 12px; font-size: 1rem; background: #16a34a; color:#ffffff; font-weight: 700;" onclick="ejecutarRegistro()">✨ Crear Cuenta</button>
     </div>
   </div>
 </div>
@@ -718,17 +714,17 @@ document.addEventListener("DOMContentLoaded", () => {
 </script>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/helpers.js"></script>
-<script src="js/navigation.js"></script>
-<script src="js/generators.js"></script>
-<script src="js/historial.js"></script>
-<script src="js/theme.js"></script>
-<script src="js/plantillas.js"></script>
+<script src="js/helpers.js?v=20261127"></script>
+<script src="js/navigation.js?v=20261127"></script>
+<script src="js/generators.js?v=20261127"></script>
+<script src="js/historial.js?v=20261127"></script>
+<script src="js/theme.js?v=20261127"></script>
+<script src="js/plantillas.js?v=20261127"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="js/estadisticas.js"></script>
-<script src="js/auth.js"></script>
-<script src="js/supabase.js"></script>
-<script src="js/app.js"></script>
+<script src="js/estadisticas.js?v=20261127"></script>
+<script src="js/auth.js?v=20261127"></script>
+<script src="js/supabase.js?v=20261127"></script>
+<script src="js/app.js?v=20261127"></script>
 
 </body>
 </html>

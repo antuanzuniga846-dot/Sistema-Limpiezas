@@ -7,8 +7,8 @@
       ? window.supabase.createClient
       : (window.supabaseLib?.createClient || null);
 
-    const SUPABASE_URL = "https://upxhiylyiebljnpfgmut.supabase.co";
-    const SUPABASE_KEY = "sb_publishable_ctDXquEkqLpXpuzOoRvtXQ_Vazap6tB";
+    const SUPABASE_URL = "https://groovgqinottevexbube.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_9X35eEpRRet9gA46CrHMGA_2JWoT5PR";
 
     const supabaseClient = createClientFn ? createClientFn(SUPABASE_URL, SUPABASE_KEY, {
       auth: {
@@ -86,7 +86,9 @@
       try {
         const session = await getSessionOrFail();
         let u = (typeof usuarioLogueado !== "undefined" && usuarioLogueado) ? usuarioLogueado : null;
-        const userId = (u && u.id) ? u.id : (session?.user?.id || null);
+        const rawUserId = (u && u.id) ? u.id : (session?.user?.id || null);
+        const esUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(rawUserId || ""));
+        const userId = esUuid ? rawUserId : null;
 
         // Separar según la regla:
         // - NC200 (Limpiezas NC) -> se guardan en la tabla 'limpiezas'
@@ -136,6 +138,9 @@
 
           if (errNC) {
             console.error("Error al guardar NC en 'limpiezas':", errNC);
+            if (typeof showToast === "function") {
+              showToast("error", "Error al guardar NC en historial", errNC.code === "42501" ? "Falta permiso RLS en tabla 'limpiezas'. Ejecuta el script SQL en Supabase." : (errNC.message || "Error en Supabase"));
+            }
           } else {
             console.log(`✅ ${registrosNC.length} registros NC200 guardados en 'limpiezas'.`);
           }
