@@ -892,6 +892,15 @@ tr.misma-raiz td {
     padding: 4px;
     justify-content: center;
   }
+
+  .app.sidebar-collapsed #sidebarBtnLogout {
+    justify-content: center;
+    padding: 8px 0;
+  }
+
+  .app.sidebar-collapsed #sidebarBtnLogout .nav-text {
+    display: none !important;
+  }
 }
 
 /* ==========================================================================
